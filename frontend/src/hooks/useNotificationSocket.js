@@ -9,17 +9,17 @@ export default function useNotificationSocket() {
     if (!token) return;
 
     const ws = new WebSocket(
-      `ws://127.0.0.1:8000/ws/projects/0?token=${token}`
+      `ws://127.0.0.1:8000/ws/notifications?token=${token}`
     );
 
     ws.onmessage = (event) => {
       const data = JSON.parse(event.data);
 
       if (data.event === "NOTIFICATION") {
-        addNotification(data.message);
+        addNotification(data.notification);
       }
     };
 
     return () => ws.close();
-  }, []);
+  }, [addNotification]);
 }

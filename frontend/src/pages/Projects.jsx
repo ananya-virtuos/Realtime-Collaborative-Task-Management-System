@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import api from "../api/axios";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
@@ -6,23 +7,32 @@ import Navbar from "../components/Navbar";
 import useProjectSocket from "../hooks/useProjectSocket";
 
 export default function Projects() {
-  const [projects, setProjects] = useState([]);
+  //const [projects, setProjects] = useState([]);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [loading, setLoading] = useState(false);
   const { user } = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
-  useEffect(() => {
+  /* useEffect(() => {
     fetchProjects();
   }, []);
 
   const fetchProjects = async () => {
     const res = await api.get("/projects");
     setProjects(res.data);
-  };
+  }; */
 
-  useProjectSocket((data) => {
+  const { data: projects = [], isLoading } = useQuery({
+    queryKey: ["projects"],
+    queryFn: async () => {
+      const res = await api.get("/projects");
+      return res.data;
+    },
+  });
+
+  /* useProjectSocket((data) => {
     if (data.event === "PROJECT_CREATED") {
         setProjects((prev) => [...prev, data.project]);
     }
@@ -54,8 +64,52 @@ export default function Projects() {
 
     await api.delete(`/projects/${projectId}`);
     //fetchProjects();
+  }; */
+
+
+  const createProject = useMutation({
+    mutationFn: (payload) => api.post("/projects", payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["projects"] });
+      setName("");
+      setDescription("");
+    },
+  });
+
+ 
+  const deleteProject = useMutation({
+    mutationFn: (id) => api.delete(`/projects/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["projects"] });
+    },
+  });
+
+  
+  useProjectSocket((data) => {
+    if (
+      data.event === "PROJECT_CREATED" ||
+      data.event === "PROJECT_DELETED"
+    ) {
+      queryClient.invalidateQueries({ queryKey: ["projects"] });
+    }
+  });
+
+  
+  const handleCreateProject = (e) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+
+    createProject.mutate({ name, description });
   };
 
+  const handleDelete = (id, e) => {
+    e.stopPropagation();
+    if (!window.confirm("Delete this project and all its tasks?")) return;
+
+    deleteProject.mutate(id);
+  };
+
+  if (isLoading) return <p>Loading projects...</p>;
 
   return (
     <>
@@ -85,8 +139,8 @@ export default function Projects() {
                 onChange={(e) => setDescription(e.target.value)}
             />
 
-            <button style={styles.button} disabled={loading}>
-                {loading ? "Creating..." : "Create Project"}
+            <button style={styles.button} disabled={createProject.isPending}>
+                {createProject.isPending ? "Creating..." : "Create Project"}
             </button>
         </form>
       )}
@@ -109,7 +163,7 @@ export default function Projects() {
                 {user && (user.role === "ADMIN" || user.role === "MANAGER") && (
                     <button
                     style={styles.delete}
-                    onClick={(e) => deleteProject(p.id, e)}
+                    onClick={(e) => handleDelete(p.id, e)}
                     title="Delete project"
                     >
                     🗑️

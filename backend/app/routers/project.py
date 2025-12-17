@@ -7,9 +7,27 @@ from app.schemas.project import ProjectCreate, ProjectRead
 from app.core.rbac import require_roles
 from app.websockets.routes import manager
 from app.services.notification_service import send_notification
+from datetime import datetime, timezone
 
 router = APIRouter(prefix="/projects", tags=["Projects"])
 
+def build_notification_project(project, action: str) -> dict:
+    return {
+        "event": "NOTIFICATION",
+        "notification": {
+            "id": project.id,
+            "message": f"Project '{project.name}' {action}",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        },
+    }
+
+# broadcast to all users
+async def broadcast_to_all_users(message: dict):
+    for connections in manager.user_connections.values():
+        for ws in connections:
+            await ws.send_json(message)
+            
+            
 
 @router.post("/", response_model=ProjectRead, status_code=201,dependencies=[Depends(require_roles("ADMIN", "MANAGER"))])
 async def create_project(
@@ -27,13 +45,16 @@ async def create_project(
         send_notification,
         user.id,
         f"Project '{db_project.name}' created",
-        db_project.id,
+        #db_project.id,
     )
+    
+    await broadcast_to_all_users(build_notification_project(db_project, "created"))
 
-    await manager.broadcast_projects(
+    await manager.broadcast(
+        0,
         {
             "event": "PROJECT_CREATED",
-            "project": ProjectRead.from_orm(db_project).dict(),
+            "project": ProjectRead.model_validate(db_project).model_dump(),
         }
     )
     return db_project
@@ -73,10 +94,13 @@ async def delete_project(
         send_notification,
         user.id,
         f"Project '{project.name}' deleted",
-        project_id,
+        #project_id,
     )
 
-    await manager.broadcast_projects(
+    await broadcast_to_all_users(build_notification_project(project, "deleted"))
+    
+    await manager.broadcast(
+        0,
         {
             "event": "PROJECT_DELETED",
             "project_id": project_id,

@@ -8,3 +8,7 @@ class ProjectCreate(BaseModel):
 class ProjectRead(ProjectCreate):
     id: int
     is_active: bool
+    
+    model_config = {
+        "from_attributes": True
+    }

@@ -6,9 +6,14 @@ export const NotificationProvider = ({ children }) => {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
 
-  const addNotification = (message) => {
+  const addNotification = (notification) => {
     setNotifications((prev) => [
-      { id: Date.now(), message, read: false },
+      {
+        id: notification.id,
+        message: notification.message,
+        read: false,
+        created_at: notification.created_at,
+      },
       ...prev,
     ]);
     setUnreadCount((c) => c + 1);
@@ -21,9 +26,16 @@ export const NotificationProvider = ({ children }) => {
     setUnreadCount(0);
   };
 
+  const clearNotifications = () => {
+    setNotifications([]);
+    setUnreadCount(0);
+  };
+
+
+
   return (
     <NotificationContext.Provider
-      value={{ notifications, unreadCount, addNotification, markAllRead }}
+      value={{ notifications, unreadCount, addNotification, markAllRead ,clearNotifications}}
     >
       {children}
     </NotificationContext.Provider>

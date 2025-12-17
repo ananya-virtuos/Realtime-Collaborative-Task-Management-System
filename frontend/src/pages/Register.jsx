@@ -1,5 +1,6 @@
 import { useState } from "react";
 import api from "../api/axios";
+import { useMutation } from "@tanstack/react-query";
 import { useNavigate, Link } from "react-router-dom";
 
 export default function Register() {
@@ -10,7 +11,7 @@ export default function Register() {
 
   const navigate = useNavigate();
 
-  const handleSubmit = async (e) => {
+  /* const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
     setLoading(true);
@@ -23,6 +24,19 @@ export default function Register() {
     } finally {
       setLoading(false);
     }
+  }; */
+
+  const registerMutation = useMutation({
+    mutationFn: () =>
+      api.post("/auth/register", { email, password }),
+    onSuccess: () => {
+      navigate("/login");
+    },
+  });
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    registerMutation.mutate();
   };
 
   return (
@@ -31,7 +45,11 @@ export default function Register() {
         <h2 style={styles.title}>Create Account</h2>
         <p style={styles.subtitle}>Sign up to get started</p>
 
-        {error && <p style={styles.error}>{error}</p>}
+        {/* {error && <p style={styles.error}>{error}</p>} */}
+
+        {registerMutation.isError && (
+          <p style={styles.error}>Registration failed</p>
+        )}
 
         <label style={styles.label}>Email</label>
         <input
@@ -53,8 +71,8 @@ export default function Register() {
           required
         />
 
-        <button style={styles.button} disabled={loading}>
-          {loading ? "Creating account..." : "Register"}
+        <button style={styles.button} disabled={registerMutation.isPending}>
+          {registerMutation.isPending ? "Creating account..." : "Register"}
         </button>
 
         <p style={styles.footer}>

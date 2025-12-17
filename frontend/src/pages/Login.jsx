@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { useNavigate, Link } from "react-router-dom";
+import { useMutation } from "@tanstack/react-query";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -11,7 +12,7 @@ export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
 
-  const handleSubmit = async (e) => {
+  /* const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
     setLoading(true);
@@ -24,7 +25,20 @@ export default function Login() {
     } finally {
       setLoading(false);
     }
+  }; */
+
+  const loginMutation = useMutation({
+    mutationFn: () => login(email, password),
+    onSuccess: () => {
+      navigate("/projects");
+    },
+  });
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    loginMutation.mutate();
   };
+
 
   return (
     <div style={styles.container}>
@@ -32,7 +46,11 @@ export default function Login() {
         <h2 style={styles.title}>Welcome Back</h2>
         <p style={styles.subtitle}>Login to your account</p>
 
-        {error && <p style={styles.error}>{error}</p>}
+        {/* {error && <p style={styles.error}>{error}</p>} */}
+
+        {loginMutation.isError && (
+          <p style={styles.error}>Invalid email or password</p>
+        )}
 
         <label style={styles.label}>Email</label>
         <input
@@ -54,8 +72,8 @@ export default function Login() {
           required
         />
 
-        <button style={styles.button} disabled={loading}>
-          {loading ? "Logging in..." : "Login"}
+        <button style={styles.button} disabled={loginMutation.isPending}>
+          {loginMutation.isPending ? "Logging in..." : "Login"}
         </button>
 
         <p style={styles.footer}>

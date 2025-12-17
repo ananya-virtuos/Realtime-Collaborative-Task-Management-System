@@ -2,12 +2,18 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import NotificationBell from "./NotificationBell";
 import useNotificationSocket from "../hooks/useNotificationSocket"; 
+import { useNotifications } from "../notifications/NotificationContext";
 
 export default function Navbar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { clearNotifications } = useNotifications();
+
+
+  useNotificationSocket();
   
   const handleLogout = () => {
+    clearNotifications();
     logout();
     navigate("/");
   };

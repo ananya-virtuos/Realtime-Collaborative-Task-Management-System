@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 import api from "../api/axios";
 import { useParams } from "react-router-dom";
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import Navbar from "../components/Navbar";
 import { useAuth } from "../auth/AuthContext";
 import useTaskSocket from "../hooks/useTaskSocket";
@@ -8,12 +13,14 @@ import useTaskSocket from "../hooks/useTaskSocket";
 
 export default function Tasks() {
   const { projectId } = useParams();
-  const [tasks, setTasks] = useState([]);
+  //const [tasks, setTasks] = useState([]);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [loading, setLoading] = useState(false);
   const { user } = useAuth();
-  useEffect(() => {
+  const queryClient = useQueryClient();
+  
+  /* useEffect(() => {
     fetchTasks();
   }, [projectId]);
 
@@ -52,7 +59,7 @@ export default function Tasks() {
       description,
       project_id: Number(projectId),
     });
-    setTasks((prev) => [...prev, res.data]);
+    //setTasks((prev) => [...prev, res.data]);
     setName("");
     setDescription("");
     setLoading(false);
@@ -70,7 +77,74 @@ export default function Tasks() {
 
     await api.delete(`/tasks/${taskId}`);
     //fetchTasks();
+  }; */
+
+  const { data: tasks = [], isLoading } = useQuery({
+    queryKey: ["tasks", projectId],
+    queryFn: async () => {
+      const res = await api.get(`/tasks/project/${projectId}`);
+      return res.data;
+    },
+    enabled: !!projectId,
+  });
+
+  const createTask = useMutation({
+    mutationFn: (payload) => api.post("/tasks", payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["tasks", projectId],
+      });
+      setName("");
+      setDescription("");
+    },
+  });
+
+  const toggleTask = useMutation({
+    mutationFn: (id) => api.patch(`/tasks/${id}/toggle`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["tasks", projectId],
+      });
+    },
+  });
+
+  const deleteTask = useMutation({
+    mutationFn: (id) => api.delete(`/tasks/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["tasks", projectId],
+      });
+    },
+  });
+
+  useTaskSocket(projectId, (data) => {
+    if (!data?.event) return;
+
+    if (data.event.startsWith("TASK_")) {
+      queryClient.invalidateQueries({
+        queryKey: ["tasks", projectId],
+      });
+    }
+  });
+
+  const handleCreateTask = (e) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+
+    createTask.mutate({
+      name,
+      description,
+      project_id: Number(projectId),
+    });
   };
+
+  const handleDelete = (id) => {
+    if (!window.confirm("Delete this task?")) return;
+    deleteTask.mutate(id);
+  };
+
+
+  if (isLoading) return <p>Loading tasks...</p>;
 
   return (
     <>
@@ -98,8 +172,8 @@ export default function Tasks() {
             onChange={(e) => setDescription(e.target.value)}
             />
 
-            <button style={styles.button} disabled={loading}>
-            {loading ? "Creating..." : "Create Task"}
+            <button style={styles.button} disabled={createTask.isPending}>
+            {createTask.isPending ? "Creating..." : "Create Task"}
             </button>
         </form>
       )}
@@ -126,7 +200,7 @@ export default function Tasks() {
                   background: t.is_active ? "#dcfce7" : "#fee2e2",
                   color: t.is_active ? "#166534" : "#991b1b",
                 }}
-                onClick={() => toggleTask(t.id)}
+                onClick={() => toggleTask.mutate(t.id)}
               >
                 {t.is_active ? "Active" : "Inactive"}
               </button>
@@ -134,7 +208,7 @@ export default function Tasks() {
               {user && (user.role === "ADMIN" || user.role === "MANAGER") && (
                 <button
                     style={styles.delete}
-                    onClick={() => deleteTask(t.id)}
+                    onClick={() => handleDelete(t.id)}
                     title="Delete task"
                 >
                     🗑️

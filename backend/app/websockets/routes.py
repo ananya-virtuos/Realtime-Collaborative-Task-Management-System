@@ -26,8 +26,19 @@ async def project_ws(websocket: WebSocket, project_id: int):
 
     try:
         while True:
-            await websocket.receive_text()  # keep alive
+            await websocket.receive_text()
     except WebSocketDisconnect:
         manager.disconnect(project_id, websocket)
-        
 
+
+@router.websocket("/ws/notifications")
+async def notification_ws(websocket: WebSocket):
+    user = await websocket_auth(websocket)
+
+    await manager.connect_user(user["id"], websocket)
+
+    try:
+        while True:
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        manager.disconnect_user(user["id"], websocket)
